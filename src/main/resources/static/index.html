@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TaskTracker — Board</title>
+    <style>
+        :root { --bg:#0b1020; --card:#121a33; --muted:#8ea0c6; --text:#eaf0ff; --border:#22305a; }
+        body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; background: linear-gradient(180deg,#070b17,#0b1020); color:var(--text); }
+        header { padding: 18px 18px 10px; display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        header h1 { margin:0; font-size: 18px; letter-spacing:.2px; }
+        .small { color: var(--muted); font-size: 12px; }
+        .pill { padding: 4px 10px; border:1px solid rgba(255,255,255,.12); border-radius: 999px; font-size:12px; color: var(--muted); }
+
+        .wrap { padding: 16px 18px 22px; }
+        .top { display:grid; grid-template-columns: 1.2fr .9fr .9fr; gap: 12px; align-items: start; }
+        .panel { background: rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 12px; }
+        .panel h2 { margin: 0 0 10px; font-size: 14px; color:#dfe7ff; }
+        label { display:block; font-size: 12px; color: var(--muted); margin-top: 8px; }
+        input, select, textarea, button { width:100%; box-sizing:border-box; padding: 9px 10px; border-radius: 10px; border:1px solid rgba(255,255,255,0.10); background: rgba(10,15,30,.6); color:var(--text); }
+        textarea { min-height: 70px; resize: vertical; }
+        button { cursor:pointer; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); }
+        button:hover { background: rgba(255,255,255,0.10); }
+        .row2 { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .board { margin-top: 14px; display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: start; }
+        .col { background: rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 12px; min-height: 240px; }
+        .col h3 { margin:0 0 10px; font-size: 13px; display:flex; justify-content:space-between; color:#dfe7ff; }
+        .count { color: var(--muted); font-weight: 600; }
+
+        .card { background: var(--card); border:1px solid rgba(255,255,255,0.10); border-radius: 14px; padding: 12px; margin-bottom: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+        .card .title { font-weight: 700; margin: 0 0 6px; }
+        .card .desc { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.35; white-space: pre-wrap; }
+        .meta { display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 10px; }
+        .tag { font-size: 11px; padding: 4px 8px; border-radius: 999px; border:1px solid rgba(255,255,255,0.12); color:#cfe0ff; }
+        .tag.m { color:#ffdba6; border-color: rgba(255,219,166,.25); }
+        .tag.g { color:#b8ffcf; border-color: rgba(184,255,207,.25); }
+        .tag.r { color:#ffb8c6; border-color: rgba(255,184,198,.25); }
+
+        .actions { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .actions button { padding: 8px; border-radius: 10px; font-size: 12px; }
+        .actions .full { grid-column: 1 / -1; }
+        .inline { display:flex; gap:8px; }
+        .inline > * { flex: 1; }
+
+        .statusLine { margin: 10px 0 0; font-size: 12px; }
+        .ok { color: #89ffbf; }
+        .err { color: #ff9aa8; }
+        .muted { color: var(--muted); }
+
+        @media (max-width: 980px){
+          .top { grid-template-columns: 1fr; }
+          .board { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+<header>
+    <div>
+        <h1>TaskTracker — Board</h1>
+        <div class="small">Карточки задач + простые действия через твой Spring Boot API</div>
+    </div>
+    <span class="pill" id="apiPill">API: —</span>
+</header>
+
+<div class="wrap">
+    <div class="top">
+        <!-- CREATE TASK -->
+        <div class="panel">
+            <h2>Создать задачу</h2>
+
+            <label>Base URL</label>
+            <input id="baseUrl" value="http://localhost:8080" />
+
+            <div class="row2">
+                <div>
+                    <label>Название</label>
+                    <input id="taskName" placeholder="Feature" />
+                </div>
+                <div>
+                    <label>Points</label>
+                    <input id="taskPoints" type="number" min="0" value="5" />
+                </div>
+            </div>
+
+            <label>Описание</label>
+            <textarea id="taskDesc" placeholder="make better"></textarea>
+
+            <div class="row2">
+                <div>
+                    <label>Статус (enum)</label>
+                    <input id="taskStatus" placeholder="BACKLOG" />
+                </div>
+                <div>
+                    <label>Приоритет (enum)</label>
+                    <input id="taskPriority" placeholder="LOW" />
+                </div>
+            </div>
+
+            <button onclick="createTask()">Создать</button>
+            <div class="statusLine" id="status"></div>
+        </div>
+
+        <!-- USERS -->
+        <div class="panel">
+            <h2>Users</h2>
+
+            <label>Имя</label>
+            <input id="userName" placeholder="Abl" />
+
+            <label>Роль (enum)</label>
+            <input id="userRole" placeholder="JUNIOR" />
+
+            <button onclick="createUser()">Создать User</button>
+
+            <label>Список пользователей</label>
+            <select id="usersSelect"></select>
+
+            <div class="small muted" style="margin-top:8px;">
+                Для assign выбирай пользователя из списка (ниже в карточках).
+            </div>
+        </div>
+
+        <!-- SPRINTS -->
+        <div class="panel">
+            <h2>Sprints</h2>
+
+            <label>Название</label>
+            <input id="sprintName" placeholder="Sprint 1" />
+
+            <label>Статус (enum)</label>
+            <input id="sprintStatus" placeholder="ACTIVE" />
+
+            <button onclick="createSprint()">Создать Sprint</button>
+
+            <label>Список спринтов</label>
+            <select id="sprintsSelect"></select>
+
+            <div class="small muted" style="margin-top:8px;">
+                Для move-to-sprint выбирай спринт из списка (ниже в карточках).
+            </div>
+        </div>
+    </div>
+
+    <!-- BOARD -->
+    <div class="board">
+        <div class="col">
+            <h3><span>Backlog</span> <span class="count" id="cBacklog">0</span></h3>
+            <div id="colBacklog"></div>
+        </div>
+
+        <div class="col">
+            <h3><span>In progress</span> <span class="count" id="cProgress">0</span></h3>
+            <div id="colProgress"></div>
+        </div>
+
+        <div class="col">
+            <h3><span>Done</span> <span class="count" id="cDone">0</span></h3>
+            <div id="colDone"></div>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-top:12px;">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button onclick="refreshAll()">Обновить всё</button>
+            <span class="small muted">Если что-то не обновилось — нажми “Обновить всё”.</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    function base() {
+      const raw = document.getElementById('baseUrl').value.trim().replace(/\/+$/, '');
+      document.getElementById('apiPill').textContent = `API: ${raw}`;
+      return raw;
+    }
+
+    function setStatus(msg, ok=true) {
+      const el = document.getElementById('status');
+      el.className = ok ? 'statusLine ok' : 'statusLine err';
+      el.textContent = msg;
+    }
+
+    async function http(method, path, body) {
+      const url = base() + path;
+      const opts = { method, headers: { 'Content-Type': 'application/json' } };
+      if (body !== undefined) opts.body = JSON.stringify(body);
+
+      const res = await fetch(url, opts);
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+
+      if (!res.ok) {
+        const msg = typeof data === 'string' ? data : JSON.stringify(data);
+        throw new Error(`${res.status} ${res.statusText}: ${msg}`);
+      }
+      return data;
+    }
+
+    // --- Load helpers
+    async function loadUsers() {
+      const users = await http('GET', '/users');
+      const sel = document.getElementById('usersSelect');
+      sel.innerHTML = '';
+      const empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = '— выбрать user —';
+      sel.appendChild(empty);
+
+      users.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = `#${u.id} • ${u.name} • ${u.role}`;
+        sel.appendChild(opt);
+      });
+      return users;
+    }
+
+    async function loadSprints() {
+      const sprints = await http('GET', '/sprints');
+      const sel = document.getElementById('sprintsSelect');
+      sel.innerHTML = '';
+      const empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = '— выбрать sprint —';
+      sel.appendChild(empty);
+
+      sprints.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `#${s.id} • ${s.name} • ${s.status}`;
+        sel.appendChild(opt);
+      });
+      return sprints;
+    }
+
+    function normStatus(s) {
+      if (!s) return '';
+      const x = String(s).toUpperCase();
+      if (x.includes('BACK')) return 'BACKLOG';
+      if (x.includes('PROG') || x.includes('IN_') || x.includes('IN')) return 'IN_PROGRESS';
+      if (x.includes('DONE') || x.includes('COMPLETE')) return 'DONE';
+      return x;
+    }
+
+    async function loadTasksAndRender() {
+      const tasks = await http('GET', '/tasks');
+
+      const backlog = [];
+      const progress = [];
+      const done = [];
+
+      tasks.forEach(t => {
+        const st = normStatus(t.status);
+        if (st === 'DONE') done.push(t);
+        else if (st === 'IN_PROGRESS') progress.push(t);
+        else backlog.push(t);
+      });
+
+      document.getElementById('cBacklog').textContent = backlog.length;
+      document.getElementById('cProgress').textContent = progress.length;
+      document.getElementById('cDone').textContent = done.length;
+
+      renderColumn('colBacklog', backlog);
+      renderColumn('colProgress', progress);
+      renderColumn('colDone', done);
+
+      return tasks;
+    }
+
+    function tagForPriority(p) {
+      const x = String(p || '').toUpperCase();
+      if (x.includes('HIGH')) return 'tag r';
+      if (x.includes('MED')) return 'tag m';
+      return 'tag g';
+    }
+
+    function safe(v, fallback='—') {
+      return (v === null || v === undefined || v === '') ? fallback : v;
+    }
+
+    function renderColumn(containerId, tasks) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = '';
+      tasks.forEach(t => el.appendChild(taskCard(t)));
+    }
+
+    function taskCard(t) {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const title = document.createElement('div');
+      title.className = 'title';
+      title.textContent = `#${t.id} • ${t.name}`;
+      card.appendChild(title);
+
+      const desc = document.createElement('div');
+      desc.className = 'desc';
+      desc.textContent = safe(t.description, '');
+      card.appendChild(desc);
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+
+      const st = document.createElement('span');
+      st.className = 'tag';
+      st.textContent = `status: ${safe(t.status)}`;
+
+      const pr = document.createElement('span');
+      pr.className = tagForPriority(t.priority);
+      pr.textContent = `priority: ${safe(t.priority)}`;
+
+      const pts = document.createElement('span');
+      pts.className = 'tag';
+      pts.textContent = `points: ${safe(t.points, 0)}`;
+
+      const u = document.createElement('span');
+      u.className = 'tag';
+      // если у тебя API возвращает userId/sprintId как числа — будет ок,
+      // если возвращает объект — может быть иначе. Тут пытаемся угадать:
+      const userId = (t.user && typeof t.user === 'object') ? t.user.id : t.user;
+      u.textContent = `user: ${safe(userId)}`;
+
+      const sp = document.createElement('span');
+      sp.className = 'tag';
+      const sprintId = (t.sprint && typeof t.sprint === 'object') ? t.sprint.id : t.sprint;
+      sp.textContent = `sprint: ${safe(sprintId)}`;
+
+      meta.append(st, pr, pts, u, sp);
+      card.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      // Assign user
+      const btnAssign = document.createElement('button');
+      btnAssign.textContent = 'Assign выбранного User';
+      btnAssign.onclick = async () => {
+        const sel = document.getElementById('usersSelect');
+        const userIdSel = sel.value;
+        if (!userIdSel) { setStatus('Выбери User сверху (Users)', false); return; }
+        try {
+          await http('PATCH', `/tasks/${t.id}/assign/${userIdSel}`);
+          setStatus(`Задача #${t.id}: назначен user #${userIdSel} ✅`);
+          await loadTasksAndRender();
+        } catch (e) {
+          setStatus(e.message, false);
+        }
+      };
+
+      // Move to sprint
+      const btnSprint = document.createElement('button');
+      btnSprint.textContent = 'Move в выбранный Sprint';
+      btnSprint.onclick = async () => {
+        const sel = document.getElementById('sprintsSelect');
+        const sprintIdSel = sel.value;
+        if (!sprintIdSel) { setStatus('Выбери Sprint сверху (Sprints)', false); return; }
+        try {
+          await http('PATCH', `/tasks/${t.id}/sprint/${sprintIdSel}`);
+          setStatus(`Задача #${t.id}: перемещена в sprint #${sprintIdSel} ✅`);
+          await loadTasksAndRender();
+        } catch (e) {
+          setStatus(e.message, false);
+        }
+      };
+
+      // Status buttons
+      const btnToBacklog = document.createElement('button');
+      btnToBacklog.textContent = '→ Backlog';
+      btnToBacklog.className = 'full';
+      btnToBacklog.onclick = async () => changeTaskStatus(t.id, 'Backlog');
+
+      const btnToProg = document.createElement('button');
+      btnToProg.textContent = '→ In_Progress';
+      btnToProg.className = 'full';
+      btnToProg.onclick = async () => changeTaskStatus(t.id, 'In_Progress');
+
+      const btnToDone = document.createElement('button');
+      btnToDone.textContent = '→ Done';
+      btnToDone.className = 'full';
+      btnToDone.onclick = async () => changeTaskStatus(t.id, 'Done');
+
+      actions.append(btnAssign, btnSprint, btnToBacklog, btnToProg, btnToDone);
+      card.appendChild(actions);
+
+      return card;
+    }
+
+    async function changeTaskStatus(taskId, status) {
+      try {
+        await http('PATCH', `/tasks/${taskId}/status/${encodeURIComponent(status)}`);
+        setStatus(`Задача #${taskId}: статус = ${status} ✅`);
+        await loadTasksAndRender();
+      } catch (e) {
+        setStatus(e.message, false);
+      }
+    }
+
+    // --- Create entities
+    async function createUser() {
+      try {
+        const name = document.getElementById('userName').value.trim();
+        const role = document.getElementById('userRole').value.trim();
+        if (!name) { setStatus('Имя пользователя пустое', false); return; }
+        if (!role) { setStatus('Роль пустая (enum)', false); return; }
+        await http('POST', '/users', { name, role });
+        setStatus('User создан ✅');
+        await loadUsers();
+      } catch (e) {
+        setStatus(e.message, false);
+      }
+    }
+
+    async function createSprint() {
+      try {
+        const name = document.getElementById('sprintName').value.trim();
+        const status = document.getElementById('sprintStatus').value.trim();
+        if (!name) { setStatus('Название спринта пустое', false); return; }
+        if (!status) { setStatus('Статус спринта пустой (enum)', false); return; }
+        await http('POST', '/sprints', { name, status });
+        setStatus('Sprint создан ✅');
+        await loadSprints();
+      } catch (e) {
+        setStatus(e.message, false);
+      }
+    }
+
+    async function createTask() {
+      try {
+        const name = document.getElementById('taskName').value.trim();
+        const description = document.getElementById('taskDesc').value.trim();
+        const status = document.getElementById('taskStatus').value.trim();
+        const priority = document.getElementById('taskPriority').value.trim();
+        const points = Number(document.getElementById('taskPoints').value);
+
+        if (!name) { setStatus('Название задачи пустое', false); return; }
+        if (!description) { setStatus('Описание задачи пустое', false); return; }
+        if (!status) { setStatus('Статус пустой (enum)', false); return; }
+        if (!priority) { setStatus('Приоритет пустой (enum)', false); return; }
+        if (Number.isNaN(points) || points < 0) { setStatus('Points должен быть >= 0', false); return; }
+
+        await http('POST', '/tasks', { name, description, status, priority, points });
+        setStatus('Task создан ✅');
+        // clear a bit
+        document.getElementById('taskName').value = '';
+        document.getElementById('taskDesc').value = '';
+        await loadTasksAndRender();
+      } catch (e) {
+        setStatus(e.message, false);
+      }
+    }
+
+    async function refreshAll() {
+      try {
+        await Promise.all([loadUsers(), loadSprints(), loadTasksAndRender()]);
+        setStatus('Обновлено ✅');
+      } catch (e) {
+        setStatus(e.message, false);
+      }
+    }
+
+    // init
+    base();
+    refreshAll();
+</script>
+</body>
+</html>
